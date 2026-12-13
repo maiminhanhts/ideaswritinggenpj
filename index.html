@@ -31,7 +31,21 @@
   .muted{color:var(--muted);font-size:15px}
   .err{color:var(--red);font-size:15px;min-height:22px;margin-top:6px}
 
-  #start{max-width:640px;margin:30px auto}
+  #start{max-width:820px;margin:30px auto}
+  .task-list{display:grid;gap:10px;margin-top:4px}
+  .task-card{display:flex;gap:14px;align-items:flex-start;text-align:left;width:100%;background:rgba(255,255,255,.92);border:1.5px solid rgba(31,122,100,.18);border-radius:14px;padding:12px 16px;font-weight:400;color:var(--ink);transition:border-color .15s,box-shadow .15s,background .15s}
+  .task-card:hover{border-color:rgba(31,122,100,.45)}
+  .task-card.sel{border-color:var(--green);background:linear-gradient(135deg,rgba(226,243,234,.95),rgba(252,243,223,.8));box-shadow:0 6px 18px -10px rgba(22,107,85,.6)}
+  .task-no{flex:0 0 auto;min-width:64px;text-align:center;font-weight:800;font-size:14px;color:#fff;background:linear-gradient(135deg,#25987a,#167058);border-radius:10px;padding:6px 8px;margin-top:2px}
+  .task-card:not(.sel) .task-no{background:rgba(31,122,100,.12);color:var(--green-d)}
+  .task-body{flex:1;min-width:0}
+  .task-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:2px}
+  .task-topic{font-weight:700;font-size:16.5px;color:var(--green-d)}
+  .task-type{font-size:12.5px;font-weight:700;border-radius:999px;padding:1px 10px;background:var(--pink-l);color:#a4485f}
+  .task-type.agree{background:var(--gold-l);color:#8a6a1f}
+  .task-text{font-size:16px;line-height:1.45;color:var(--ink)}
+  .task-check{flex:0 0 26px;height:26px;border-radius:50%;border:2px solid rgba(31,122,100,.3);margin-top:4px;display:flex;align-items:center;justify-content:center;font-size:15px;color:#fff}
+  .task-card.sel .task-check{background:var(--green);border-color:var(--green)}
   .row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
   .rules{background:var(--green-l);border-radius:10px;padding:12px 16px;margin:14px 0;font-size:16px}
   .rules ol{margin:6px 0 0;padding-left:22px}
@@ -154,18 +168,19 @@
     <h2>Before you start</h2>
     <div class="row2">
       <div><label for="name">Họ và tên</label><input id="name" autocomplete="off"></div>
-      <div><label for="cls">Lớp</label><input id="cls" placeholder="VD: 8A1" autocomplete="off"></div>
+      <div><label for="cls">Lớp</label><input id="cls" placeholder="VD: IELTS 5.5A" autocomplete="off"></div>
     </div>
     <label for="code">Mã học sinh (GV cung cấp)</label>
-    <input id="code" placeholder="VD: 8A1-07" autocomplete="off">
-    <label for="task">Đề bài</label>
-    <select id="task"></select>
+    <input id="code" placeholder="VD: IE-07" autocomplete="off">
+    <label>Chọn đề bài</label>
+    <select id="task" class="hidden"></select>
+    <div class="task-list" id="taskList" role="radiogroup" aria-label="Chọn đề bài"></div>
     <div class="rules">
       <b>Luật chơi của Idea Lab</b>
       <ol>
         <li><b>Think first:</b> em tự nghĩ ý tưởng trước – Coach bị khoá cho đến khi em gửi bài.</li>
         <li>Gửi ít nhất <b><span class="rMinIdeas"></span> ý</b> (mỗi ý ≥ <span class="rMinWords"></span> từ) và <b><span class="rMinVocab"></span> từ vựng</b>.</li>
-        <li>Coach chỉ ra lỗi, ý trùng, ý chưa sâu, gợi ý <b>dàn ý dựa trên ý của em</b> và list từ gợi ý – nhưng <b>không viết đoạn văn hộ</b>.</li>
+        <li>Coach chỉ ra lỗi, ý trùng, ý chưa sâu, gợi ý <b>dàn ý dựa trên ý của em</b> và list từ gợi ý – nhưng <b>không viết bài hộ</b>.</li>
         <li>Em có <b><span class="rMaxRounds"></span> lượt</b> nộp lại ý tưởng và <b><span class="rMaxQ"></span> câu hỏi</b> để hỏi thêm Coach.</li>
         <li>Mọi lượt gửi và câu hỏi đều được lưu để thầy cô theo dõi.</li>
       </ol>
@@ -236,12 +251,12 @@
 const SCRIPT_URL = "https://script.google.com/macros/s/AKfycby4dzwc5qJAO7TSjNg2G40igHH0R2z-_tqxg_5OxYqyeA7a6W0I6Fa8lZ5q2xCQPnsL/exec";   // Dán URL Web App (/exec). Để trống = DEMO.
 const RULES = { MIN_IDEAS:3, MAX_IDEAS:6, MIN_WORDS_PER_IDEA:4, MIN_VOCAB:5, MAX_VOCAB:20, MAX_ROUNDS:3, MAX_QUESTIONS:10, THINK_SECONDS:180 };
 const TASKS = [  // id phải trùng TASKS trong Code.gs
-  { id:"t1-move-for-work",      text:"Nowadays, more people move away from their friends and families for work. Do the advantages of this outweigh the disadvantages?" },
-  { id:"t2-live-with-parents",  text:"In some countries, more and more adults are continuing to live with their parents even after they have completed education and found jobs. Do the advantages outweigh the disadvantages?" },
-  { id:"t3-business-rural",     text:"As transport and accommodation problems are increasing in many cities, some think that governments should encourage businesses to move to rural areas. To what extent do you agree or disagree?" },
-  { id:"t4-plastic-containers", text:"In many countries, plastic containers have become more common than ever and are used by many food and drink companies. Do you think the advantages outweigh the disadvantages?" },
-  { id:"t5-homeschooling",      text:"In some countries, there has been an increase in the number of parents who educate their children themselves at home instead of sending them to school. Do you think the advantages of this outweigh the disadvantages?" },
-  { id:"t6-printed-media",      text:"In the future, fewer people will buy printed newspapers or books because they will be able to read everything they want online without paying. To what extent do you agree or disagree with this statement?" }
+  { id:"t1-move-for-work",      topic:"Moving away for work", text:"Nowadays, more people move away from their friends and families for work. Do the advantages of this outweigh the disadvantages?" },
+  { id:"t2-live-with-parents",  topic:"Adults living with parents", text:"In some countries, more and more adults are continuing to live with their parents even after they have completed education and found jobs. Do the advantages outweigh the disadvantages?" },
+  { id:"t3-business-rural",     topic:"Businesses moving to rural areas", text:"As transport and accommodation problems are increasing in many cities, some think that governments should encourage businesses to move to rural areas. To what extent do you agree or disagree?" },
+  { id:"t4-plastic-containers", topic:"Plastic food & drink containers", text:"In many countries, plastic containers have become more common than ever and are used by many food and drink companies. Do you think the advantages outweigh the disadvantages?" },
+  { id:"t5-homeschooling",      topic:"Home-schooling", text:"In some countries, there has been an increase in the number of parents who educate their children themselves at home instead of sending them to school. Do you think the advantages of this outweigh the disadvantages?" },
+  { id:"t6-printed-media",      topic:"The future of printed media", text:"In the future, fewer people will buy printed newspapers or books because they will be able to read everything they want online without paying. To what extent do you agree or disagree with this statement?" }
 ];
 const QUICK_QUESTIONS = ["Ý nào của em yếu nhất?", "Bài em đã nêu rõ quan điểm chưa?", "Dạng 'outweigh' cần những gì?", "Gợi ý từ nối giữa các đoạn"];
 /* =========================================================== */
@@ -256,7 +271,19 @@ document.querySelectorAll(".rMinWords").forEach(e=>e.textContent=RULES.MIN_WORDS
 document.querySelectorAll(".rMinVocab").forEach(e=>e.textContent=RULES.MIN_VOCAB);
 document.querySelectorAll(".rMaxRounds").forEach(e=>e.textContent=RULES.MAX_ROUNDS);
 document.querySelectorAll(".rMaxQ").forEach(e=>e.textContent=RULES.MAX_QUESTIONS);
-TASKS.forEach((t,i)=>{ const o=document.createElement("option"); o.value=t.id; o.textContent="Task "+(i+1)+": "+t.text; $("task").appendChild(o); });
+TASKS.forEach((t,i)=>{
+  const o=document.createElement("option"); o.value=t.id; o.textContent="Task "+(i+1); $("task").appendChild(o);
+  const isAgree=/agree or disagree/i.test(t.text);
+  const card=document.createElement("button"); card.type="button"; card.className="task-card"+(i===0?" sel":"");
+  card.setAttribute("role","radio"); card.setAttribute("aria-checked", i===0?"true":"false");
+  card.innerHTML='<div class="task-no">Task '+(i+1)+'</div><div class="task-body"><div class="task-head"><span class="task-topic"></span><span class="task-type'+(isAgree?' agree':'')+'">'+(isAgree?'Agree / Disagree':'Advantages vs Disadvantages')+'</span></div><div class="task-text"></div></div><div class="task-check">✓</div>';
+  card.querySelector(".task-topic").textContent=t.topic||("Task "+(i+1));
+  card.querySelector(".task-text").textContent=t.text;
+  card.onclick=()=>{ $("task").value=t.id;
+    document.querySelectorAll(".task-card").forEach(c=>{ c.classList.remove("sel"); c.setAttribute("aria-checked","false"); });
+    card.classList.add("sel"); card.setAttribute("aria-checked","true"); };
+  $("taskList").appendChild(card);
+});
 if(DEMO){ $("demoBadge").classList.remove("hidden"); $("sampleBtn").classList.remove("hidden"); }
 
 /* ---------- Bắt đầu ---------- */
