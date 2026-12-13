@@ -64,6 +64,11 @@
   .chip{background:var(--green-l);color:var(--green-d);border-radius:999px;padding:5px 6px 5px 14px;font-size:16px;display:flex;align-items:center;gap:2px}
   .chip button{background:none;padding:0 6px;font-size:18px;color:var(--green-d)}
   .counter{font-size:14px;font-weight:600;padding:2px 10px;border-radius:999px;background:var(--red-l);color:var(--red)} .counter.ok{background:var(--green-l);color:var(--green-d)}
+  .stage{margin-top:14px} .stage-opts{display:flex;flex-wrap:wrap;gap:8px}
+  .stage-opts label{margin:0;font-weight:600;font-size:15px;display:flex;align-items:center;gap:6px;background:rgba(255,255,255,.9);border:1.5px solid rgba(31,122,100,.2);border-radius:999px;padding:6px 14px;cursor:pointer}
+  .stage-opts input{width:auto;margin:0;accent-color:#1f8a6e}
+  .stage-opts label:has(input:checked){background:var(--green-l);border-color:var(--green);color:var(--green-d)}
+  .cycle-note{font-size:14px;background:var(--gold-l);color:#7a5a12;border-radius:10px;padding:8px 12px;margin-bottom:6px}
   .think{background:var(--amber-l);color:var(--amber);border-radius:10px;padding:10px 14px;font-size:16px;margin-top:12px}
   .actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
 
@@ -209,6 +214,14 @@
       </div>
       <div class="chips" id="chips"></div>
 
+      <div class="stage">
+        <h3 style="margin-top:0">Lượt nộp này là</h3>
+        <div class="stage-opts" id="stageOpts">
+          <label><input type="radio" name="stage" value="individual" checked> Ý cá nhân</label>
+          <label><input type="radio" name="stage" value="pair"> Sau thảo luận cặp</label>
+          <label><input type="radio" name="stage" value="after_feedback"> Sửa sau phản hồi</label>
+        </div>
+      </div>
       <div class="think" id="thinkBox"></div>
       <div class="err" id="workErr"></div>
       <div class="actions">
@@ -263,7 +276,7 @@ const QUICK_QUESTIONS = ["Ý nào của em yếu nhất?", "Bài em đã nêu r�
 
 const $ = id => document.getElementById(id);
 const DEMO = !SCRIPT_URL;
-const S = { name:"", cls:"", code:"", task:null, round:0, history:[], vocab:[], busy:false, thinkLeft:RULES.THINK_SECONDS,
+const S = { name:"", cls:"", code:"", task:null, round:0, cycle:1, history:[], vocab:[], busy:false, thinkLeft:RULES.THINK_SECONDS,
             lastOutline:"", chat:[], qLeft:RULES.MAX_QUESTIONS };
 
 document.querySelectorAll(".rMinIdeas").forEach(e=>e.textContent=RULES.MIN_IDEAS);
@@ -375,19 +388,21 @@ $("sendBtn").onclick = async () => {
   const typing=sysMsg("Coach đang đọc kỹ ý tưởng của em…","typing");
   try{
     const res = DEMO ? await demoFeedback(ideas,vocab)
-      : await post({ action:"feedback", name:S.name, cls:S.cls, studentCode:S.code, taskId:S.task.id, round:S.round+1, ideas, vocab, history:S.history });
+      : await post({ action:"feedback", name:S.name, cls:S.cls, studentCode:S.code, taskId:S.task.id, round:S.round+1, stage:getStage(), ideas, vocab, history:S.history });
     typing.remove();
     if(!res.ok) sysMsg(res.error||"Có lỗi, em thử lại nhé.");
     else{
       S.round = res.round || S.round+1;
       S.history.push({ round:S.round, ideas, vocab });
+      if(res.cycle) S.cycle=res.cycle;
       addAI(res.feedback, ideas, vocab);
+      setStage("after_feedback");
       S.lastOutline = outlineToText(res.feedback && res.feedback.outline);
       $("askBar").classList.remove("hidden"); renderSugs();
       $("askLeft").textContent="Em còn "+S.qLeft+" câu hỏi.";
       $("leftHint").textContent = S.round>=RULES.MAX_ROUNDS
         ? "Đọc phản hồi, sửa lần cuối rồi bấm “Hoàn thành dàn ý”."
-        : "Dựa vào phản hồi và dàn ý gợi ý, em TỰ sửa ý tưởng + từ vựng bên dưới rồi gửi lại.";
+        : (S.cycle===2 ? "Trả lời các câu hỏi của Coach trong đầu, rồi TỰ sửa ý tưởng + từ vựng bên dưới và gửi lại." : "Dựa vào phản hồi và dàn ý gợi ý, em TỰ sửa ý tưởng + từ vựng bên dưới rồi gửi lại.");
     }
   }catch(e){ typing.remove(); sysMsg("Không kết nối được máy chủ. Em thử lại sau ít phút."); }
   S.busy=false; refresh();
@@ -443,10 +458,15 @@ function addMe(ideas,vocab){
   $("chat").appendChild(b); scroll();
 }
 
+function getStage(){ const c=document.querySelector('input[name="stage"]:checked'); return c?c.value:"individual"; }
+function setStage(v){ const c=document.querySelector('input[name="stage"][value="'+v+'"]'); if(c) c.checked=true; }
+
 function addAI(fb, ideas){
+  const qMode = fb && fb.mode==="questions";
   fb=fb||{};
   const b=el("div","bubble ai"), startTop=$("chat").scrollHeight;
   b.appendChild(el("div","who","Idea Coach · phản hồi lượt "+(S.round)+(DEMO?" (demo – mẫu cố định)":"")));
+  if(qMode) b.appendChild(el("div","cycle-note","Cycle 2: Coach chỉ đặt câu hỏi gợi mở – em tự tìm ra chỗ cần sửa và tự sửa nhé."));
   b.appendChild(el("div","overall",fb.overall||""));
   if(fb.off_task){ $("chat").appendChild(b); scroll(); return; }
 
@@ -463,11 +483,11 @@ function addAI(fb, ideas){
   }
   // 1. Từng ý
   if(arr(fb.ideas).length){
-    const s=sec(b,"📝 Nhận xét từng ý");
+    const s=sec(b, qMode ? "🤔 Câu hỏi gợi mở cho từng ý" : "📝 Nhận xét từng ý");
     fb.ideas.forEach(it=>{
       const n=Number(it.idea_number)||0, d=el("div","fb-idea"), h=el("div");
       h.appendChild(el("b",null,"Ý "+n)); const r=String(it.rating||"").toLowerCase();
-      h.appendChild(el("span","tag "+(r==="strong"?"t-strong":r==="ok"?"t-ok":"t-needs"), r==="strong"?"tốt":r==="ok"?"khá":"cần sửa"));
+      if(r) h.appendChild(el("span","tag "+(r==="strong"?"t-strong":r==="ok"?"t-ok":"t-needs"), r==="strong"?"tốt":r==="ok"?"khá":"cần sửa"));
       d.appendChild(h);
       const orig=ideas[n-1]||"";
       if(it.corrected && it.corrected.trim().toLowerCase()!==orig.trim().toLowerCase()){
@@ -481,7 +501,7 @@ function addAI(fb, ideas){
   }
   // 2. Ý trùng
   if(arr(fb.overlaps).length){
-    const s=sec(b,"🔁 Ý bị trùng nhau");
+    const s=sec(b, qMode ? "🔁 Các ý này có trùng nhau không?" : "🔁 Ý bị trùng nhau");
     fb.overlaps.forEach(o=>{ const w=el("div","warn");
       w.appendChild(el("b",null,"Ý "+arr(o.ideas).join(" + ")+": ")); w.appendChild(document.createTextNode(o.explanation||""));
       if(o.suggestion){ w.appendChild(el("div",null,"👉 "+o.suggestion)); } s.appendChild(w); });
@@ -523,7 +543,7 @@ function addAI(fb, ideas){
     fb.word_bank.forEach(w=>{ const tr=el("tr"); [w.point?("P"+w.point):"–",w.word,w.pos,w.vi,w.collocation].forEach((x,j)=>{ const td=el("td",null,x||""); if(j===1) td.style.fontWeight="700"; tr.appendChild(td); }); t.appendChild(tr); });
     s.appendChild(t);
   }
-  if(fb.next_step) b.appendChild(el("div","next","➡️ Việc cần làm tiếp: "+fb.next_step));
+  if(fb.next_step) b.appendChild(el("div","next",(qMode?"➡️ Trước khi nộp lại, em hãy tự trả lời: ":"➡️ Việc cần làm tiếp: ")+fb.next_step));
   $("chat").appendChild(b);
   $("chat").scrollTop = b.offsetTop - $("chat").offsetTop - 8;   // cuộn tới ĐẦU phản hồi để HS đọc từ trên xuống
 }
@@ -553,6 +573,18 @@ $("sampleBtn").onclick=()=>{
   S.vocab=[]; addVocab(SAMPLE.vocab); S.thinkLeft=0; refresh();
 };
 function demoFeedback(){
+  if(new URLSearchParams(location.search).get("cycle")==="2"){   // xem thử giao diện Cycle 2: mở index.html?cycle=2
+    const q = { off_task:false, mode:"questions",
+      overall:"Kế hoạch của em đã trả lời câu hỏi “lợi có lớn hơn hại không” chưa? Đọc lại cả 4 ý – em đang nghiêng về phía nào?",
+      task_check:{ note:"Nếu giám khảo chỉ đọc dàn ý này, họ có biết quan điểm của em là gì không?" },
+      ideas:[ { idea_number:1, deepen_question:"Vì sao thành phố lớn lại có việc làm tốt hơn? Em có thể nêu một ngành nghề cụ thể không?" },
+              { idea_number:2, deepen_question:"“New skill” là kỹ năng gì? Người đi làm xa phải tự làm những việc gì mà trước đây gia đình làm giúp?" },
+              { idea_number:3, deepen_question:"Cô đơn dẫn tới hậu quả gì cho công việc hoặc sức khỏe của họ?" },
+              { idea_number:4, deepen_question:"Ý 4 có phải là một lợi ích mới, hay chỉ là kết quả của ý 1?" } ],
+      overlaps:[ { ideas:[1,4], explanation:"Ý 1 và ý 4 có đang cùng nói về một loại lợi ích không? Nếu có, em sẽ gộp chúng thế nào?" } ],
+      next_step:"Lý do nào khiến em tin bên lợi (hoặc bên hại) nặng hơn?" };
+    return new Promise(r=>setTimeout(()=>r({ ok:true, round:S.round+1, cycle:2, feedback:q }),900));
+  }
   const fb = S.round===0 ? DEMO_FB : Object.assign({}, DEMO_FB, { overall:"(Demo) Ở chế độ thật, Coach sẽ so sánh với lượt trước và chỉ rõ em đã cải thiện gì. Phản hồi bên dưới là mẫu cố định." });
   return new Promise(r=>setTimeout(()=>r({ ok:true, round:S.round+1, feedback:fb }),900));
 }
