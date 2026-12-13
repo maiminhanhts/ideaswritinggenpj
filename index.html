@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Idea Lab – Pre-writing Coach | Unit 6 Lifestyles</title>
+<title>Idea Lab – Pre-writing Coach | IELTS Writing Task 2</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Lora:ital,wght@0,600;0,700;1,600&display=swap" rel="stylesheet">
 <style>
@@ -144,7 +144,7 @@
 </head>
 <body class="on-start">
 <header>
-  <div><h1><span class="lotus">🪷</span> Idea Lab · Pre-writing Coach</h1><div class="sub">Global Success 8 · Unit 6: Lifestyles</div></div>
+  <div><h1><span class="lotus">🪷</span> Idea Lab · Pre-writing Coach</h1><div class="sub">IELTS Writing Task 2 · Planning your ideas</div></div>
   <span id="demoBadge" class="demo-badge hidden">DEMO – chưa nối AI, phản hồi là mẫu cố định</span>
 </header>
 
@@ -209,7 +209,7 @@
       <div class="ask-bar hidden" id="askBar">
         <div class="sugs" id="sugs"></div>
         <div class="ask-row">
-          <input id="askInput" placeholder="Hỏi thêm Coach… (VD: 'sedentary' nghĩa là gì?)" autocomplete="off">
+          <input id="askInput" placeholder="Hỏi thêm Coach… (VD: 'relocate' dùng thế nào?)" autocomplete="off">
           <button class="btn" id="askBtn">Hỏi</button>
         </div>
         <div class="muted" id="askLeft" style="margin-top:4px"></div>
@@ -236,10 +236,14 @@
 const SCRIPT_URL = "https://script.google.com/macros/s/AKfycby4dzwc5qJAO7TSjNg2G40igHH0R2z-_tqxg_5OxYqyeA7a6W0I6Fa8lZ5q2xCQPnsL/exec";   // Dán URL Web App (/exec). Để trống = DEMO.
 const RULES = { MIN_IDEAS:3, MAX_IDEAS:6, MIN_WORDS_PER_IDEA:4, MIN_VOCAB:5, MAX_VOCAB:20, MAX_ROUNDS:3, MAX_QUESTIONS:10, THINK_SECONDS:180 };
 const TASKS = [  // id phải trùng TASKS trong Code.gs
-  { id:"u6-teen-lifestyle", text:"Write a paragraph (about 100–120 words) about how the lifestyle of teenagers in your area has changed compared with the past." },
-  { id:"u6-traditional",    text:"Write a paragraph (about 100–120 words) about a traditional lifestyle or custom in your area and why it should (or should not) be kept." }
+  { id:"t1-move-for-work",      text:"Nowadays, more people move away from their friends and families for work. Do the advantages of this outweigh the disadvantages?" },
+  { id:"t2-live-with-parents",  text:"In some countries, more and more adults are continuing to live with their parents even after they have completed education and found jobs. Do the advantages outweigh the disadvantages?" },
+  { id:"t3-business-rural",     text:"As transport and accommodation problems are increasing in many cities, some think that governments should encourage businesses to move to rural areas. To what extent do you agree or disagree?" },
+  { id:"t4-plastic-containers", text:"In many countries, plastic containers have become more common than ever and are used by many food and drink companies. Do you think the advantages outweigh the disadvantages?" },
+  { id:"t5-homeschooling",      text:"In some countries, there has been an increase in the number of parents who educate their children themselves at home instead of sending them to school. Do you think the advantages of this outweigh the disadvantages?" },
+  { id:"t6-printed-media",      text:"In the future, fewer people will buy printed newspapers or books because they will be able to read everything they want online without paying. To what extent do you agree or disagree with this statement?" }
 ];
-const QUICK_QUESTIONS = ["Ý nào của em yếu nhất?", "Gợi ý từ nối giữa các ý", "Câu chủ đề nên nói về điều gì?", "Từ 'sedentary' dùng thế nào?"];
+const QUICK_QUESTIONS = ["Ý nào của em yếu nhất?", "Bài em đã nêu rõ quan điểm chưa?", "Dạng 'outweigh' cần những gì?", "Gợi ý từ nối giữa các đoạn"];
 /* =========================================================== */
 
 const $ = id => document.getElementById(id);
@@ -271,7 +275,7 @@ const words = s => s.trim() ? s.trim().split(/\s+/).length : 0;
 function addIdea(val){
   const box=$("ideas"); if(box.children.length>=RULES.MAX_IDEAS) return;
   const row=document.createElement("div"); row.className="idea-row";
-  row.innerHTML='<div class="idea-num"></div><textarea rows="2" placeholder="VD: teens use smartphones more than in the past"></textarea><div class="wc"></div><button class="x" title="Xoá ý">×</button>';
+  row.innerHTML='<div class="idea-num"></div><textarea rows="2" placeholder="VD: higher salaries in big cities → can support family"></textarea><div class="wc"></div><button class="x" title="Xoá ý">×</button>';
   const ta=row.querySelector("textarea"); ta.value=val; ta.addEventListener("input",refresh);
   row.querySelector(".x").onclick=()=>{ if(box.children.length>RULES.MIN_IDEAS){ row.remove(); refresh(); } };
   box.appendChild(row); refresh();
@@ -419,6 +423,17 @@ function addAI(fb, ideas){
   b.appendChild(el("div","overall",fb.overall||""));
   if(fb.off_task){ $("chat").appendChild(b); scroll(); return; }
 
+  // 0. Trả lời đúng đề chưa?
+  const tc=fb.task_check;
+  if(tc && (tc.note||tc.question_type)){
+    const s0=sec(b,"🎯 Kế hoạch đã trả lời đúng câu hỏi chưa?");
+    const row=el("div","vk");
+    if(tc.question_type) row.appendChild(el("span",null,"Dạng: "+tc.question_type));
+    if(typeof tc.position_clear==="boolean") row.appendChild(el("span",null,(tc.position_clear?"✅":"⚠️")+" Quan điểm rõ ràng"));
+    if(typeof tc.both_sides_covered==="boolean") row.appendChild(el("span",null,(tc.both_sides_covered?"✅":"⚠️")+" Đủ hai phía / đủ lý lẽ"));
+    s0.appendChild(row);
+    if(tc.note) s0.appendChild(el("div",(tc.position_clear&&tc.both_sides_covered)?null:"warn",tc.note));
+  }
   // 1. Từng ý
   if(arr(fb.ideas).length){
     const s=sec(b,"📝 Nhận xét từng ý");
@@ -458,9 +473,9 @@ function addAI(fb, ideas){
   // 4. Dàn ý gợi ý
   const o=fb.outline;
   if(o && arr(o.points).length){
-    const s=sec(b,"🧭 Dàn ý gợi ý – xây từ chính ý của em");
+    const s=sec(b,"🧭 Dàn ý bài luận gợi ý – xây từ chính ý của em");
     const box=el("div","outline");
-    if(o.main_idea) box.appendChild(el("div","mi","Main idea: "+o.main_idea));
+    if(o.main_idea) box.appendChild(el("div","mi","Position: "+o.main_idea));
     o.points.forEach((p,i)=>{
       const pt=el("div","pt"), h=el("div","h", (p.label||("Point "+(i+1)))+": "+(p.main||""));
       const from=arr(p.from_ideas);
@@ -483,7 +498,7 @@ function addAI(fb, ideas){
   }
   if(fb.next_step) b.appendChild(el("div","next","➡️ Việc cần làm tiếp: "+fb.next_step));
   $("chat").appendChild(b);
-  $("chat").scrollTop = startTop - 10;   // cuộn tới ĐẦU phản hồi để HS đọc từ trên xuống
+  $("chat").scrollTop = b.offsetTop - $("chat").offsetTop - 8;   // cuộn tới ĐẦU phản hồi để HS đọc từ trên xuống
 }
 
 function outlineToText(o){
@@ -501,10 +516,12 @@ $("finishBtn").onclick = async () => {
 };
 $("copyBtn").onclick=()=>navigator.clipboard.writeText($("finalText").textContent).then(()=>{ $("copyBtn").textContent="✅ Đã sao chép"; });
 
-/* =================== DEMO (chỉ để xem giao diện) =================== */
-const SAMPLE = { ideas:["teens use more smrtphone in the part","teen not going out too much","teen do not play any traditinonal games like flying kite,..."],
-                 vocab:"technological advance, mobile phones, flying kites, unhealty lifestyle, unhealty, teens, inactive" };
+/* =================== DEMO (chỉ để xem giao diện – mẫu cho Task 1) =================== */
+const SAMPLE = { ideas:["people can earn more money and have better job when move to big city","they can learn independent and new skill","they will feel lonely and miss family","people can have more money to send to family"],
+                 vocab:"salary, independent, homesick, oppotunity, lonely, career, money" };
 $("sampleBtn").onclick=()=>{
+  if(S.task && S.task.id!=="t1-move-for-work") sysMsg("Ví dụ mẫu dành cho Task 1 – phản hồi demo chỉ khớp với Task 1.");
+  while($("ideas").children.length<SAMPLE.ideas.length) addIdea("");
   const tas=$("ideas").querySelectorAll("textarea"); SAMPLE.ideas.forEach((t,i)=>{ if(tas[i]) tas[i].value=t; });
   S.vocab=[]; addVocab(SAMPLE.vocab); S.thinkLeft=0; refresh();
 };
@@ -514,65 +531,69 @@ function demoFeedback(){
 }
 function demoAnswer(q){
   let a = "(Demo) Khi nối AI thật, Coach sẽ trả lời câu hỏi này dựa trên ý tưởng và dàn ý của em.";
-  if(/trùng|overlap/i.test(q)) a = "Có em nhé. Ý 2 (teens don't go out much) và ý 3 (rarely play traditional games) cùng nói về việc teen ít hoạt động ngoài trời – thả diều chỉ là MỘT ví dụ của ý 2.\n\nCách sửa:\n- Gộp thành 1 ý: fewer outdoor activities (ví dụ: flying kites)\n- Nghĩ thêm 1 ý KHÁC hẳn, ví dụ ảnh hưởng đến sức khỏe hay thời gian với gia đình.\n\nEm thử nghĩ xem: việc dùng điện thoại nhiều làm thay đổi bữa cơm gia đình em thế nào?";
-  else if(/sedentary/i.test(q)) a = "sedentary (adj) = ít vận động, ngồi nhiều.\n- a sedentary lifestyle: lối sống ít vận động\n- sedentary habits: thói quen ít vận động\n\nVí dụ (tình huống khác): Office workers often have a sedentary job.\n\nEm định dùng từ này cho ý nào trong dàn ý?";
-  else if(/nối|linking/i.test(q)) a = "Một số từ nối hợp với đoạn văn so sánh xưa – nay:\n- In the past, … / Nowadays, …\n- Firstly, … / In addition, … / Finally, …\n- As a result, … (chỉ kết quả)\n- However, … (đối lập)\n\nEm muốn dùng 'As a result' để nối ý nào với ý nào?";
+  if(/outweigh|dạng/i.test(q)) a = "Dạng “Do the advantages outweigh the disadvantages?” cần 3 thứ:\n- Ý ở CẢ HAI phía (lợi và hại)\n- Một nhận định rõ: bên nào nặng hơn – nêu ngay ở mở bài và nhắc lại ở kết bài\n- Lý do vì sao bên đó nặng hơn (ví dụ: lợi ích lâu dài, ảnh hưởng nhiều người hơn)\n\nTránh viết “có lợi và có hại” rồi dừng lại – giám khảo sẽ coi là chưa trả lời câu hỏi.\n\nTheo em, lợi ích nào trong dàn ý đủ mạnh để “thắng” nỗi cô đơn?";
+  else if(/quan điểm|position/i.test(q)) a = "Chưa em nhé. Em có ý ở cả hai phía, nhưng chưa có ghi chú nào cho biết bên nào nặng hơn.\n\nEm hãy thêm một dòng ghi chú kiểu:\n- position: advantages > disadvantages, because …\n\nPhần “because” mới là chỗ ăn điểm. Em sẽ chọn lý do nào: thu nhập, sự nghiệp lâu dài, hay sự trưởng thành?";
+  else if(/nối|linking/i.test(q)) a = "Một số từ nối hợp với bài lợi – hại:\n- On the one hand, … / On the other hand, …\n- Firstly, … / Furthermore, …\n- For instance, … (đưa ví dụ)\n- As a result, … (nêu kết quả)\n- Nevertheless, … (nhượng bộ)\n- In conclusion, …\n\nEm định dùng “Nevertheless” ở đoạn nào để cho thấy bên lợi vẫn nặng hơn?";
   return new Promise(r=>setTimeout(()=>r({ ok:true, answer:a, left:S.qLeft-1 }),700));
 }
 const DEMO_FB = {
   off_task:false,
-  overall:"Em chọn đúng hướng: so sánh lối sống của teen bây giờ với ngày xưa. Nhưng có 3 vấn đề chính: (1) lỗi chính tả làm sai nghĩa – “in the part” phải là “in the past”; (2) ý 2 và ý 3 trùng nhau, cùng nói teen ít chơi ngoài trời; (3) các ý chưa có lý do và ví dụ nên chưa đủ để viết 100–120 từ.",
+  overall:"Em đã có ý ở cả hai phía – rất tốt cho dạng “outweigh”. Nhưng có 3 vấn đề: (1) chưa có nhận định bên nào nặng hơn, nên bài chưa trả lời câu hỏi; (2) ý 1 và ý 4 trùng nhau (đều về tiền); (3) phía bất lợi chỉ có một ý và chưa được giải thích.",
+  task_check:{ question_type:"outweigh", position_clear:false, both_sides_covered:true,
+    note:"Đề hỏi lợi có LỚN HƠN hại không, nên em phải chọn một bên. Hiện dàn ý chỉ liệt kê lợi và hại. Hãy thêm một ghi chú quan điểm, ví dụ: lợi > hại vì lợi ích về sự nghiệp là lâu dài, còn nỗi cô đơn có thể giảm bớt." },
   ideas:[
-    { idea_number:1, rating:"ok", corrected:"teens use smartphones much more than in the past",
-      language_note:"“smrtphone” → “smartphones” (sai chính tả, cần số nhiều); “in the part” → “in the past” (part = phần, past = quá khứ).",
-      comment:"Đúng đề vì có so sánh với quá khứ. Nhưng em mới nêu sự thay đổi, chưa nói teen dùng điện thoại để làm gì và vì sao.",
-      deepen_question:"Teen ở khu em dùng smartphone để làm gì nhiều nhất: học online, chơi game hay lướt mạng xã hội? Ngày xưa bố mẹ em làm gì vào thời gian đó?" },
-    { idea_number:2, rating:"needs work", corrected:"teens don't go out as much as before",
-      language_note:"Thiếu trợ động từ: “teen not going” → “teens don't go”. “too much” = “quá nhiều” – muốn nói “ít hơn trước” thì dùng “as much as before”.",
-      comment:"Quá chung chung: “go out” là đi đâu, gặp ai? Ý này cũng chưa có lý do.",
-      deepen_question:"Vì sao teen bây giờ ít ra ngoài hơn – vì điện thoại, vì học thêm nhiều, hay vì không còn chỗ chơi?" },
-    { idea_number:3, rating:"ok", corrected:"teens rarely play traditional games like flying kites",
-      language_note:"“traditinonal” → “traditional”; “teen do not” → “teens don't”; “kite” → “kites”. “do not play any” quá tuyệt đối – “rarely” (hiếm khi) chính xác hơn.",
-      comment:"Có ví dụ cụ thể (flying kites) – rất tốt! Nhưng đây thực ra là ví dụ cho ý 2, chưa phải một ý riêng.",
-      deepen_question:"Ngoài thả diều, ngày xưa trẻ con ở khu em còn chơi gì? Bây giờ các em thay bằng hoạt động gì?" }
+    { idea_number:1, rating:"ok", corrected:"higher salaries and better jobs in big cities",
+      language_note:"“have better job” → “better jobs” (thiếu số nhiều); “when move” → “when they move”. “earn more money” hơi đơn giản – dùng “higher salaries / income”.",
+      comment:"Đúng đề và là lý do mạnh nhất. Nhưng chưa giải thích VÌ SAO thành phố có việc tốt hơn.",
+      deepen_question:"Ngành nào ở tỉnh ít cơ hội nhưng ở Hà Nội/TP.HCM lại nhiều? Em có biết ví dụ cụ thể nào không?" },
+    { idea_number:2, rating:"needs work", corrected:"become more independent and gain new skills",
+      language_note:"“learn independent” sai từ loại: independent là tính từ → “become independent” hoặc “learn independence”. “new skill” → “new skills”.",
+      comment:"Ý hay nhưng quá chung: kỹ năng gì? Nếu không cụ thể, giám khảo dễ coi là ý học thuộc.",
+      deepen_question:"Sống xa nhà, một người trẻ phải tự làm những việc gì mà trước đây bố mẹ làm hộ?" },
+    { idea_number:3, rating:"needs work", corrected:"feel lonely and miss their families",
+      language_note:"Đúng ngữ pháp, nhưng “lonely” và “miss family” cùng một nghĩa – nên chọn một và phát triển.",
+      comment:"Đây là ý bất lợi DUY NHẤT nên cần sâu hơn: cô đơn dẫn tới hậu quả gì?",
+      deepen_question:"Khi không có gia đình bên cạnh, người đi làm xa gặp khó khăn gì lúc ốm đau hay áp lực công việc?" },
+    { idea_number:4, rating:"needs work", corrected:"send money home to support their families",
+      language_note:"",
+      comment:"Ý này là KẾT QUẢ của ý 1 (lương cao hơn), không phải một lợi ích riêng.",
+      deepen_question:"Em có thể dùng ý này làm “result” cho ý 1 không?" }
   ],
-  overlaps:[ { ideas:[2,3], explanation:"Ý 2 (ít ra ngoài) và ý 3 (ít chơi trò dân gian ngoài trời) cùng nói một điều: teen ít hoạt động ngoài trời.",
-               suggestion:"Gộp 2 + 3 thành MỘT ý “fewer outdoor activities”, dùng thả diều làm ví dụ. Sau đó nghĩ thêm một ý khác hẳn (sức khỏe? gia đình?)." } ],
+  overlaps:[ { ideas:[1,4], explanation:"Ý 1 (lương cao) và ý 4 (có tiền gửi về nhà) cùng nói về lợi ích tài chính – ý 4 là hệ quả của ý 1.",
+               suggestion:"Gộp thành một ý: “better career prospects and higher income → support families financially”. Chỗ trống còn lại dành để phát triển ý bất lợi." } ],
   vocab_check:{
-    fits:["mobile phones","flying kites","teens","inactive"],
+    fits:["salary","career","homesick"],
     weak:[
-      { word:"unhealty lifestyle", problem:"Sai chính tả; và em chưa có ý nào nói về sức khỏe", fix:"unhealthy lifestyle – hoặc thêm một ý về sức khỏe, hoặc bỏ từ này" },
-      { word:"unhealty", problem:"Sai chính tả + trùng với từ trên", fix:"bỏ, hoặc thay bằng “physically inactive”" },
-      { word:"technological advance", problem:"Chưa gắn với ý nào", fix:"“technological advances” – dùng làm LÝ DO cho ý 1" },
-      { word:"teens", problem:"Quá chung, không giúp phát triển ý", fix:"thay bằng từ mang nội dung, VD “screen time”" }
+      { word:"oppotunity", problem:"Sai chính tả", fix:"opportunity – dùng “job opportunities”" },
+      { word:"money", problem:"Quá chung, không trang trọng", fix:"higher income / financial benefits" },
+      { word:"independent", problem:"Em dùng sai từ loại trong ý 2", fix:"become independent / independence" },
+      { word:"lonely", problem:"Trùng nghĩa với “homesick”", fix:"giữ “homesick”, thêm “lack of emotional support”" }
     ] },
   outline:{
-    main_idea:"teens today: more screen time, less outdoor activity than in the past",
+    main_idea:"advantages outweigh: long-term career + income > temporary loneliness",
     points:[
-      { label:"Point 1", from_ideas:[1], is_new:false, main:"much more smartphone use than before",
-        support:["reason: technological advances, cheap smartphones","example: chatting, gaming, online classes after school","past: parents read books, listened to the radio"] },
-      { label:"Point 2", from_ideas:[2,3], is_new:false, main:"fewer outdoor activities",
-        support:["example: rarely fly kites or play folk games","reason: busy with extra classes, fewer playgrounds","past: children played in the yard after school"] },
-      { label:"Point 3", from_ideas:[], is_new:true, main:"effect: less active, less face-to-face time",
-        support:["result: sit for hours → physically inactive","result: less family time at meals"] }
+      { label:"Body 1 – advantages", from_ideas:[1,4,2], is_new:false, main:"better career prospects and higher income",
+        support:["explain: more job opportunities in big cities","example: young graduates moving from provinces to Hanoi","result: support families financially; become independent"] },
+      { label:"Body 2 – disadvantages", from_ideas:[3], is_new:false, main:"homesickness and weaker family bonds",
+        support:["explain: lack of emotional support when ill or stressed","example: missing family events, only home at Tết","but: video calls and regular visits reduce this"] }
     ],
-    conclusion:"changes bring convenience but also problems → need balance"
+    conclusion:"restate: career and financial benefits matter more than temporary loneliness"
   },
   word_bank:[
-    { point:1, word:"screen time", pos:"n", vi:"thời gian dùng thiết bị điện tử", collocation:"spend hours of screen time" },
-    { point:1, word:"technological advances", pos:"n", vi:"tiến bộ công nghệ", collocation:"thanks to technological advances" },
-    { point:1, word:"social media", pos:"n", vi:"mạng xã hội", collocation:"chat on social media" },
-    { point:1, word:"rely on", pos:"phr", vi:"phụ thuộc vào", collocation:"rely on smartphones" },
-    { point:2, word:"outdoor activities", pos:"n", vi:"hoạt động ngoài trời", collocation:"take part in outdoor activities" },
-    { point:2, word:"folk games", pos:"n", vi:"trò chơi dân gian", collocation:"play folk games" },
-    { point:2, word:"extra classes", pos:"n", vi:"lớp học thêm", collocation:"be busy with extra classes" },
-    { point:3, word:"sedentary", pos:"adj", vi:"ít vận động", collocation:"a sedentary lifestyle" },
-    { point:3, word:"physically inactive", pos:"adj", vi:"ít hoạt động thể chất", collocation:"become physically inactive" },
-    { point:3, word:"face-to-face", pos:"adj", vi:"trực tiếp", collocation:"face-to-face conversations" },
-    { point:null, word:"compared with the past", pos:"phr", vi:"so với trước đây", collocation:"compared with the past, teens…" },
-    { point:null, word:"used to + V", pos:"phr", vi:"đã từng (thói quen trong quá khứ)", collocation:"children used to play outside" }
+    { point:1, word:"career prospects", pos:"n", vi:"triển vọng nghề nghiệp", collocation:"better career prospects" },
+    { point:1, word:"job opportunities", pos:"n", vi:"cơ hội việc làm", collocation:"a wider range of job opportunities" },
+    { point:1, word:"relocate", pos:"v", vi:"chuyển nơi sống/làm việc", collocation:"relocate to a big city" },
+    { point:1, word:"higher income", pos:"n", vi:"thu nhập cao hơn", collocation:"earn a higher income" },
+    { point:1, word:"financial support", pos:"n", vi:"hỗ trợ tài chính", collocation:"provide financial support for" },
+    { point:1, word:"self-reliant", pos:"adj", vi:"tự lập", collocation:"become more self-reliant" },
+    { point:2, word:"homesick", pos:"adj", vi:"nhớ nhà", collocation:"feel homesick" },
+    { point:2, word:"emotional support", pos:"n", vi:"chỗ dựa tinh thần", collocation:"a lack of emotional support" },
+    { point:2, word:"family bonds", pos:"n", vi:"sự gắn kết gia đình", collocation:"weaken family bonds" },
+    { point:2, word:"stay in touch", pos:"phr", vi:"giữ liên lạc", collocation:"stay in touch via video calls" },
+    { point:null, word:"outweigh", pos:"v", vi:"lớn hơn, nặng hơn", collocation:"the benefits outweigh the drawbacks" },
+    { point:null, word:"in the long term", pos:"phr", vi:"về lâu dài", collocation:"beneficial in the long term" }
   ],
-  next_step:"Gộp ý 2 + 3, sửa lỗi chính tả, rồi thêm cho MỖI ý 1 lý do (because…) và 1 ví dụ ở khu em. Chỉ giữ những từ vựng gắn với ý của em."
+  next_step:"Thêm một dòng nêu quan điểm (bên nào nặng hơn và vì sao), gộp ý 1 + 4, rồi phát triển ý bất lợi bằng một hậu quả và một ví dụ cụ thể."
 };
 </script>
 </body>
